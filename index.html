@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>StudyOS — BA Public Administration</title>
+<meta name="description" content="AI-tutored study dashboard for a UNIMA ODeL B.A. Public Administration curriculum, taught through software-engineering logic.">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          display: ['"Space Grotesk"', 'sans-serif'],
+          body: ['"Inter"', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'monospace'],
+        },
+        colors: {
+          base: '#0f172a',
+          panel: '#111c33',
+          edge: 'rgba(255,255,255,0.08)',
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+  * { -webkit-tap-highlight-color: transparent; }
+  html, body { background: #0f172a; }
+  body {
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(59,130,246,0.12), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(96,165,250,0.08), transparent 60%),
+      #0f172a;
+    min-height: 100vh;
+  }
+  .glass {
+    background: rgba(255,255,255,0.035);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .glass-strong {
+    background: rgba(17,28,51,0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.25); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.4); }
+
+  .fade-in { animation: fadeIn .25s ease-out; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform: translateY(0);} }
+
+  .pipe-connector {
+    width: 2px;
+    background: linear-gradient(180deg, rgba(59,130,246,0.5), rgba(59,130,246,0.05));
+    margin-left: 1.35rem;
+  }
+
+  .tab-active { background: rgba(59,130,246,0.14); border-color: rgba(59,130,246,0.45); color: #bfdbfe; }
+  .tab-inactive { border-color: rgba(255,255,255,0.08); color: #94a3b8; }
+  .tab-inactive:hover { border-color: rgba(255,255,255,0.2); color: #cbd5e1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fade-in { animation: none; }
+  }
+
+  input:focus, textarea:focus, select:focus, button:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
+
+  textarea, input[type="text"], input[type="password"], select {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  textarea::placeholder, input::placeholder { color: #64748b; }
+</style>
+</head>
+<body class="font-body text-slate-200 antialiased">
+
+<div id="app" class="max-w-6xl mx-auto px-4 sm:px-6 pb-24"></div>
+
+<!-- ============ TEMPLATES (cloned by JS, never edited by hand) ============ -->
+<template id="tpl-root">
+  <header class="pt-6 sm:pt-8 pb-4 flex items-start justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2 font-display font-semibold text-lg sm:text-xl text-white">
+        <span class="text-blue-400">&gt;_</span> StudyOS
+      </div>
+      <div id="breadcrumb" class="font-mono text-[11px] sm:text-xs text-slate-400 mt-1 tracking-tight"></div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="btn-settings" class="glass rounded-lg px-3 py-2 text-xs font-mono text-slate-300 hover:text-white hover:border-white/20 transition-colors" aria-label="Open settings">
+        ⚙ config
+      </button>
+      <button id="btn-add-module" class="rounded-lg px-3 py-2 text-xs font-mono bg-blue-500 hover:bg-blue-400 text-white transition-colors">
+        + add module
+      </button>
+    </div>
+  </header>
+
+  <nav id="tabs" class="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" aria-label="Year and semester"></nav>
+
+  <main id="module-grid" class="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></main>
+</template>
+
+<template id="tpl-tab">
+  <button class="tab-btn shrink-0 font-mono text-xs sm:text-[13px] px-3 py-2 rounded-md border transition-colors tab-inactive" type="button"></button>
+</template>
+
+<template id="tpl-module-card">
+  <article class="glass rounded-xl p-4 flex flex-col gap-3 fade-in hover:border-white/20 transition-colors">
+    <div class="flex items-start justify-between gap-2">
+      <span class="module-code font-mono text-[11px] px-2 py-1 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20"></span>
+      <span class="module-status font-mono text-[10px] text-slate-500"></span>
+    </div>
+    <h3 class="module-name font-display text-sm sm:text-base text-white leading-snug"></h3>
+    <p class="module-meta text-xs text-slate-400 font-mono"></p>
+    <button type="button" class="btn-open mt-auto w-full font-mono text-xs rounded-lg py-2 bg-white/5 hover:bg-blue-500/20 border border-white/10 hover:border-blue-500/40 text-slate-200 transition-colors">
+      open console →
+    </button>
+  </article>
+</template>
+
+<template id="tpl-empty-state">
+  <div class="col-span-full glass rounded-xl p-8 text-center fade-in">
+    <p class="font-mono text-xs text-slate-500 mb-1">GET /modules → 200 OK, []</p>
+    <p class="text-sm text-slate-300">No modules registered for this endpoint yet.</p>
+    <button type="button" class="btn-empty-add mt-4 font-mono text-xs rounded-lg px-4 py-2 bg-blue-500 hover:bg-blue-400 text-white transition-colors">+ add module</button>
+  </div>
+</template>
+
+<!-- Add / Edit module modal -->
+<template id="tpl-modal-module">
+  <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-backdrop absolute inset-0 bg-slate-950/70 backdrop-blur-sm"></div>
+    <div class="glass-strong relative w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-display text-white text-base">Register module</h2>
+        <button type="button" class="btn-close text-slate-400 hover:text-white text-xl leading-none" aria-label="Close">×</button>
+      </div>
+      <form id="form-module" class="space-y-3">
+        <div>
+          <label class="block text-xs font-mono text-slate-400 mb-1">code</label>
+          <input name="code" type="text" placeholder="e.g. PUB211" required class="w-full rounded-lg px-3 py-2 text-sm font-mono text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-mono text-slate-400 mb-1">name</label>
+          <input name="name" type="text" placeholder="e.g. Comparative Public Administration" required class="w-full rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-mono text-slate-400 mb-1">year</label>
+            <select name="year" class="w-full rounded-lg px-3 py-2 text-sm text-white">
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-mono text-slate-400 mb-1">semester</label>
+            <select name="semester" class="w-full rounded-lg px-3 py-2 text-sm text-white">
+              <option value="1">Semester 1</option>
+              <option value="2">Semester 2</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-mono text-slate-400 mb-1">notes / syllabus (optional, paste raw text)</label>
+          <textarea name="notes" rows="4" placeholder="Paste lecture notes or syllabus text here…" class="w-full rounded-lg px-3 py-2 text-sm text-white resize-y"></textarea>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" class="btn-cancel flex-1 font-mono text-xs rounded-lg py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition-colors">cancel</button>
+          <button type="submit" class="flex-1 font-mono text-xs rounded-lg py-2.5 bg-blue-500 hover:bg-blue-400 text-white transition-colors">save module</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<!-- Settings modal -->
+<template id="tpl-modal-settings">
+  <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-backdrop absolute inset-0 bg-slate-950/70 backdrop-blur-sm"></div>
+    <div class="glass-strong relative w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto fade-in">
+      <div class="flex items-center justify-between mb-1">
+        <h2 class="font-display text-white text-base">Config</h2>
+        <button type="button" class="btn-close text-slate-400 hover:text-white text-xl leading-none" aria-label="Close">×</button>
+      </div>
+      <p class="text-xs text-slate-500 mb-4">Stored only in this browser's localStorage. Never sent anywhere except directly to the API you configure below.</p>
+      <form id="form-settings" class="space-y-3">
+        <div>
+          <label class="block text-xs font-mono text-slate-400 mb-1">CLAUDE_API_KEY</label>
+          <input name="claudeKey" type="password" placeholder="sk-ant-…" class="w-full rounded-lg px-3 py-2 text-sm font-mono text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-mono text-slate-400 mb-1">CLAUDE_MODEL</label>
+          <input name="claudeModel" type="text" placeholder="claude-sonnet-4-20250514" class="w-full rounded-lg px-3 py-2 text-sm font-mono text-white" />
+        </div>
+        <div class="pt-2 border-t border-white/10">
+          <label class="block text-xs font-mono text-slate-400 mb-1 mt-2">SUPABASE_URL <span class="text-slate-600">(optional)</span></label>
+          <input name="supabaseUrl" type="text" placeholder="https://xxxx.supabase.co" class="w-full rounded-lg px-3 py-2 text-sm font-mono text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-mono text-slate-400 mb-1">SUPABASE_ANON_KEY <span class="text-slate-600">(optional)</span></label>
+          <input name="supabaseKey" type="password" placeholder="eyJ…" class="w-full rounded-lg px-3 py-2 text-sm font-mono text-white" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" class="btn-cancel flex-1 font-mono text-xs rounded-lg py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition-colors">cancel</button>
+          <button type="submit" class="flex-1 font-mono text-xs rounded-lg py-2.5 bg-blue-500 hover:bg-blue-400 text-white transition-colors">save config</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<!-- Module detail / AI tutor console -->
+<template id="tpl-modal-detail">
+  <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="modal-backdrop absolute inset-0 bg-slate-950/70 backdrop-blur-sm"></div>
+    <div class="glass-strong relative w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 max-h-[92vh] overflow-y-auto fade-in">
+      <div class="flex items-start justify-between mb-1">
+        <div>
+          <span class="detail-code font-mono text-[11px] px-2 py-1 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20"></span>
+          <h2 class="detail-name font-display text-white text-lg mt-2"></h2>
+        </div>
+        <button type="button" class="btn-close text-slate-400 hover:text-white text-xl leading-none" aria-label="Close">×</button>
+      </div>
+
+      <div class="flex gap-1 mt-4 border-b border-white/10">
+        <button type="button" data-pane="tutor" class="pane-tab-btn font-mono text-xs px-3 py-2 border-b-2 border-blue-400 text-white">ai tutor</button>
+        <button type="button" data-pane="notes" class="pane-tab-btn font-mono text-xs px-3 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-300">notes</button>
+      </div>
+
+      <!-- Tutor pane -->
+      <div class="pane-tutor pt-4">
+        <div class="flex gap-2">
+          <input class="input-topic flex-1 rounded-lg px-3 py-2 text-sm text-white" type="text" placeholder="e.g. bureaucracy vs. hierarchy, budget cycles, Weberian theory…" />
+          <button type="button" class="btn-teach shrink-0 font-mono text-xs rounded-lg px-4 py-2 bg-blue-500 hover:bg-blue-400 text-white transition-colors">Teach topic</button>
+        </div>
+        <div class="tutor-status mt-3 text-xs font-mono text-slate-500 hidden"></div>
+        <div class="tutor-output mt-4 space-y-0"></div>
+      </div>
+
+      <!-- Notes pane -->
+      <div class="pane-notes pt-4 hidden">
+        <label class="block text-xs font-mono text-slate-400 mb-1">notes / syllabus</label>
+        <textarea class="input-notes w-full rounded-lg px-3 py-2 text-sm text-white resize-y" rows="10" placeholder="Paste lecture notes or syllabus text here…"></textarea>
+        <button type="button" class="btn-save-notes mt-3 font-mono text-xs rounded-lg px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition-colors">save notes</button>
+        <span class="notes-saved-msg text-xs font-mono text-emerald-400 ml-3 hidden">saved ✓</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- One "service card" in the tutor output pipeline -->
+<template id="tpl-service-card">
+  <div class="service-card">
+    <div class="flex items-start gap-3">
+      <div class="mt-0.5 shrink-0 w-6 h-6 rounded-md bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
+        <span class="card-icon text-xs">•</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="card-label font-mono text-[10px] uppercase tracking-wider text-blue-400 mb-1"></div>
+        <div class="card-body text-sm text-slate-200 leading-relaxed"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+/* ============================================================
+   CONFIG — hardcoded defaults. Runtime overrides (entered via
+   the ⚙ config modal) are stored in localStorage and take
+   precedence — see getConfig().
+   Direct-from-browser API keys are visible to anyone who opens
+   devtools on this page. Fine for a personal/local tool; for
+   anything shared or deployed publicly, proxy the Claude call
+   through a small server instead of shipping the key client-side.
+   ============================================================ */
+const CONFIG = {
+  CLAUDE_API_KEY: "YOUR_ANTHROPIC_CLAUDE_API_KEY_HERE",
+  CLAUDE_MODEL: "claude-sonnet-4-20250514", // check docs.claude.com/en/docs/about-claude/models for the current model id
+  SUPABASE_URL: "https://YOUR_SUPABASE_PROJECT_ID.supabase.co",
+  SUPABASE_ANON_KEY: "YOUR_SUPABASE_ANON_KEY_HERE",
+  USER_DEGREE: "Bachelor of Arts in Public Administration (ODeL)",
+  UNIVERSITY: "University of Malawi (UNIMA)",
+};
+
+function getConfig() {
+  const saved = JSON.parse(localStorage.getItem("studyos:config") || "{}");
+  return {
+    claudeKey: saved.claudeKey || CONFIG.CLAUDE_API_KEY,
+    claudeModel: saved.claudeModel || CONFIG.CLAUDE_MODEL,
+    supabaseUrl: saved.supabaseUrl || CONFIG.SUPABASE_URL,
+    supabaseKey: saved.supabaseKey || CONFIG.SUPABASE_ANON_KEY,
+  };
+}
+
+function isPlaceholder(v) {
+  return !v || v.startsWith("YOUR_");
+}
+
+/* ============================================================
+   CURRICULUM — hardcoded 4-year / 2-semester structure.
+   Year 1, Semester 1 is pre-filled with the official UNIMA
+   modules. Everything else starts empty and is filled in via
+   "+ add module" (persisted to localStorage under studyos:modules).
+   ============================================================ */
+const BASE_CURRICULUM = {
+  "1-1": [
+    { code: "PUB111", name: "Introduction to Public Administration", notes: "" },
+    { code: "DEM112", name: "College Algebra", notes: "" },
+    { code: "ECO111", name: "Elementary Microeconomics", notes: "" },
+    { code: "PSY111", name: "The Science of Psychology", notes: "" },
+    { code: "LAN111", name: "Listening and Reading Skills for Social Sciences", notes: "" },
+  ],
+  "1-2": [], "2-1": [], "2-2": [],
+  "3-1": [], "3-2": [], "4-1": [], "4-2": [],
+};
+
+function loadCurriculum() {
+  const saved = JSON.parse(localStorage.getItem("studyos:modules") || "null");
+  if (!saved) return structuredClone(BASE_CURRICULUM);
+  // merge: saved wins per-key, but guarantee all 8 slots exist
+  const merged = structuredClone(BASE_CURRICULUM);
+  for (const key of Object.keys(merged)) {
+    if (saved[key]) merged[key] = saved[key];
+  }
+  return merged;
+}
+
+function saveCurriculum() {
+  localStorage.setItem("studyos:modules", JSON.stringify(state.curriculum));
+}
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const state = {
+  curriculum: loadCurriculum(),
+  activeTab: "1-1",
+  detailModule: null, // { key, code } currently open in the console
+};
+
+const TABS = [
+  ["1-1", "Y1 / S1"], ["1-2", "Y1 / S2"],
+  ["2-1", "Y2 / S1"], ["2-2", "Y2 / S2"],
+  ["3-1", "Y3 / S1"], ["3-2", "Y3 / S2"],
+  ["4-1", "Y4 / S1"], ["4-2", "Y4 / S2"],
+];
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+const app = document.getElementById("app");
+
+function render() {
+  app.innerHTML = "";
+  app.appendChild(document.getElementById("tpl-root").content.cloneNode(true));
+
+  document.getElementById("breadcrumb").textContent =
+    `${CONFIG.UNIVERSITY} :: ${CONFIG.USER_DEGREE} :: /y${state.activeTab.replace("-", "/s")}`;
+
+  renderTabs();
+  renderModules();
+
+  document.getElementById("btn-add-module").addEventListener("click", () => openModuleModal());
+  document.getElementById("btn-settings").addEventListener("click", () => openSettingsModal());
+}
+
+function renderTabs() {
+  const nav = document.getElementById("tabs");
+  TABS.forEach(([key, label]) => {
+    const btn = document.getElementById("tpl-tab").content.firstElementChild.cloneNode(true);
+    btn.textContent = `/y${key.replace("-", "/s")}`;
+    btn.title = label;
+    btn.classList.add(key === state.activeTab ? "tab-active" : "tab-inactive");
+    btn.addEventListener("click", () => {
+      state.activeTab = key;
+      renderTabs();
+      renderModules();
+    });
+    nav.appendChild(btn);
+  });
+}
+
+function renderModules() {
+  // refresh tab styling without a full rerender
+  document.querySelectorAll(".tab-btn").forEach((btn, i) => {
+    btn.classList.remove("tab-active", "tab-inactive");
+    btn.classList.add(TABS[i][0] === state.activeTab ? "tab-active" : "tab-inactive");
+  });
+
+  const grid = document.getElementById("module-grid");
+  grid.innerHTML = "";
+  const modules = state.curriculum[state.activeTab];
+
+  if (!modules.length) {
+    const empty = document.getElementById("tpl-empty-state").content.cloneNode(true);
+    empty.querySelector(".btn-empty-add").addEventListener("click", () => openModuleModal());
+    grid.appendChild(empty);
+    return;
+  }
+
+  modules.forEach((mod) => {
+    const card = document.getElementById("tpl-module-card").content.cloneNode(true);
+    card.querySelector(".module-code").textContent = mod.code;
+    card.querySelector(".module-status").textContent = mod.notes ? "· notes on file" : "· no notes yet";
+    card.querySelector(".module-name").textContent = mod.name;
+    card.querySelector(".module-meta").textContent = `GET /modules/${mod.code}`;
+    card.querySelector(".btn-open").addEventListener("click", () =>
+      openDetailModal(state.activeTab, mod.code)
+    );
+    grid.appendChild(card);
+  });
+}
+
+/* ============================================================
+   MODALS — generic open/close helpers
+   ============================================================ */
+let activeModalEl = null;
+
+function closeModal() {
+  if (activeModalEl) {
+    activeModalEl.remove();
+    activeModalEl = null;
+  }
+}
+
+function mountModal(templateId) {
+  closeModal();
+  const node = document.getElementById(templateId).content.cloneNode(true);
+  document.body.appendChild(node);
+  activeModalEl = document.body.lastElementChild;
+  activeModalEl.querySelector(".modal-backdrop")?.addEventListener("click", closeModal);
+  activeModalEl.querySelector(".btn-close")?.addEventListener("click", closeModal);
+  activeModalEl.querySelector(".btn-cancel")?.addEventListener("click", closeModal);
+  return activeModalEl;
+}
+
+/* ---- Add module modal ---- */
+function openModuleModal() {
+  const modal = mountModal("tpl-modal-module");
+  const form = modal.querySelector("#form-module");
+  const [year, sem] = state.activeTab.split("-");
+  form.year.value = year;
+  form.semester.value = sem;
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    const key = `${data.year}-${data.semester}`;
+    const code = data.code.trim().toUpperCase();
+    if (!state.curriculum[key]) state.curriculum[key] = [];
+
+    const existing = state.curriculum[key].find((m) => m.code === code);
+    if (existing) {
+      existing.name = data.name.trim();
+      existing.notes = data.notes.trim();
+    } else {
+      state.curriculum[key].push({ code, name: data.name.trim(), notes: data.notes.trim() });
+    }
+    saveCurriculum();
+    state.activeTab = key;
+    closeModal();
+    renderTabs();
+    renderModules();
+  });
+}
+
+/* ---- Settings modal ---- */
+function openSettingsModal() {
+  const modal = mountModal("tpl-modal-settings");
+  const form = modal.querySelector("#form-settings");
+  const cfg = getConfig();
+  form.claudeKey.value = isPlaceholder(cfg.claudeKey) ? "" : cfg.claudeKey;
+  form.claudeModel.value = cfg.claudeModel;
+  form.supabaseUrl.value = isPlaceholder(cfg.supabaseUrl) ? "" : cfg.supabaseUrl;
+  form.supabaseKey.value = isPlaceholder(cfg.supabaseKey) ? "" : cfg.supabaseKey;
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    localStorage.setItem("studyos:config", JSON.stringify(data));
+    closeModal();
+  });
+}
+
+/* ---- Module detail / AI tutor console ---- */
+function openDetailModal(tabKey, code) {
+  const mod = state.curriculum[tabKey].find((m) => m.code === code);
+  if (!mod) return;
+  state.detailModule = { key: tabKey, code };
+
+  const modal = mountModal("tpl-modal-detail");
+  modal.querySelector(".detail-code").textContent = mod.code;
+  modal.querySelector(".detail-name").textContent = mod.name;
+
+  // pane switching
+  const paneButtons = modal.querySelectorAll(".pane-tab-btn");
+  const paneTutor = modal.querySelector(".pane-tutor");
+  const paneNotes = modal.querySelector(".pane-notes");
+  paneButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const showTutor = btn.dataset.pane === "tutor";
+      paneTutor.classList.toggle("hidden", !showTutor);
+      paneNotes.classList.toggle("hidden", showTutor);
+      paneButtons.forEach((b) => {
+        b.classList.toggle("border-blue-400", b === btn);
+        b.classList.toggle("text-white", b === btn);
+        b.classList.toggle("border-transparent", b !== btn);
+        b.classList.toggle("text-slate-500", b !== btn);
+      });
+    });
+  });
+
+  // notes pane
+  const notesArea = modal.querySelector(".input-notes");
+  notesArea.value = mod.notes || "";
+  modal.querySelector(".btn-save-notes").addEventListener("click", () => {
+    mod.notes = notesArea.value;
+    saveCurriculum();
+    renderModules();
+    const msg = modal.querySelector(".notes-saved-msg");
+    msg.classList.remove("hidden");
+    setTimeout(() => msg.classList.add("hidden"), 1800);
+  });
+
+  // tutor pane
+  const topicInput = modal.querySelector(".input-topic");
+  const teachBtn = modal.querySelector(".btn-teach");
+  const statusEl = modal.querySelector(".tutor-status");
+  const outputEl = modal.querySelector(".tutor-output");
+
+  const runTeach = () => teachTopic(mod, topicInput.value.trim(), statusEl, outputEl, teachBtn);
+  teachBtn.addEventListener("click", runTeach);
+  topicInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") runTeach();
+  });
+}
+
+/* ============================================================
+   CLAUDE API — teach a topic, expect strict JSON back, render
+   the six-part structure as a connected "service pipeline".
+   ============================================================ */
+const TEACH_SYSTEM_PROMPT = `You are an academic tutor embedded in a study app for a University of Malawi (UNIMA) B.A. Public Administration (ODeL) student who is also a software developer.
+
+For the given topic and module, respond with a strict JSON object — no markdown fences, no prose outside the JSON, nothing before or after it — matching exactly this shape:
+
+{
+  "definition": "one or two plain-English sentences",
+  "explanation": "a thorough academic explanation, 3-6 sentences, appropriate for a first-year-to-advanced public administration or related module",
+  "analogy": "explain the concept through a software engineering / systems-architecture analogy (microservices, APIs, state machines, load balancers, databases, etc.) — make the mapping explicit",
+  "malawianContext": "ground the concept in Malawian governance, civil service, local councils, or daily life",
+  "mistakes": "common mistakes students make with this topic, as a short paragraph",
+  "quiz": [
+    {
+      "question": "a question testing the concept",
+      "options": ["option A", "option B", "option C", "option D"],
+      "correctIndex": 0,
+      "explanation": "why that option is correct"
+    }
+  ]
+}
+
+Include exactly 3 quiz questions. Return only the JSON object.`;
+
+async function teachTopic(mod, topic, statusEl, outputEl, teachBtn) {
+  if (!topic) {
+    setStatus(statusEl, "Enter a topic first.", true);
+    return;
+  }
+  const cfg = getConfig();
+  if (isPlaceholder(cfg.claudeKey)) {
+    setStatus(statusEl, "No Claude API key configured — open ⚙ config and add CLAUDE_API_KEY.", true);
+    return;
+  }
+
+  teachBtn.disabled = true;
+  outputEl.innerHTML = "";
+  setStatus(statusEl, `POST /v1/messages · teaching "${topic}"…`, false);
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": cfg.claudeKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+      },
+      body: JSON.stringify({
+        model: cfg.claudeModel,
+        max_tokens: 2000,
+        system: TEACH_SYSTEM_PROMPT,
+        messages: [
+          {
+            role: "user",
+            content: `Module: ${mod.code} — ${mod.name}\nDegree: ${CONFIG.USER_DEGREE}\n${mod.notes ? `Relevant notes/syllabus excerpt:\n${mod.notes.slice(0, 1500)}\n` : ""}Topic to teach: ${topic}`,
+          },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`API returned ${res.status}. ${errText.slice(0, 200)}`);
+    }
+
+    const data = await res.json();
+    const raw = (data.content || []).map((b) => b.text || "").join("\n").trim();
+    const cleaned = raw.replace(/^```json/i, "").replace(/^```/, "").replace(/```$/, "").trim();
+    const parsed = JSON.parse(cleaned);
+
+    setStatus(statusEl, "200 OK", false);
+    renderTutorOutput(outputEl, parsed);
+  } catch (err) {
+    console.error(err);
+    setStatus(statusEl, `Request failed: ${err.message}`, true);
+  } finally {
+    teachBtn.disabled = false;
+  }
+}
+
+function setStatus(statusEl, text, isError) {
+  statusEl.textContent = text;
+  statusEl.classList.remove("hidden");
+  statusEl.classList.toggle("text-red-400", isError);
+  statusEl.classList.toggle("text-slate-500", !isError);
+}
+
+function renderTutorOutput(outputEl, data) {
+  outputEl.innerHTML = "";
+
+  const sections = [
+    ["definition", "definition.service", "①"],
+    ["explanation", "explanation.service", "②"],
+    ["analogy", "architecture-analogy.service", "③"],
+    ["malawianContext", "malawi-context.service", "④"],
+    ["mistakes", "common-errors.service", "⑤"],
+  ];
+
+  sections.forEach(([field, label, icon], i) => {
+    if (!data[field]) return;
+    const card = buildServiceCard(label, icon, data[field]);
+    outputEl.appendChild(card);
+    if (i < sections.length - 1) {
+      const connector = document.createElement("div");
+      connector.className = "pipe-connector h-4";
+      outputEl.appendChild(connector);
+    }
+  });
+
+  if (Array.isArray(data.quiz) && data.quiz.length) {
+    const connector = document.createElement("div");
+    connector.className = "pipe-connector h-4";
+    outputEl.appendChild(connector);
+
+    const quizWrap = document.createElement("div");
+    quizWrap.className = "service-card";
+    quizWrap.innerHTML = `
+      <div class="flex items-start gap-3">
+        <div class="mt-0.5 shrink-0 w-6 h-6 rounded-md bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
+          <span class="text-xs">⑥</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="font-mono text-[10px] uppercase tracking-wider text-blue-400 mb-2">quiz.service · ${data.quiz.length} checks</div>
+          <div class="quiz-questions space-y-4"></div>
+        </div>
+      </div>`;
+    const qWrap = quizWrap.querySelector(".quiz-questions");
+    data.quiz.forEach((q, qi) => qWrap.appendChild(buildQuizQuestion(q, qi)));
+    outputEl.appendChild(quizWrap);
+  }
+}
+
+function buildServiceCard(label, icon, body) {
+  const node = document.getElementById("tpl-service-card").content.cloneNode(true);
+  node.querySelector(".card-icon").textContent = icon;
+  node.querySelector(".card-label").textContent = label;
+  node.querySelector(".card-body").textContent = body;
+  const wrap = document.createElement("div");
+  wrap.appendChild(node);
+  return wrap.firstElementChild;
+}
+
+function buildQuizQuestion(q, index) {
+  const wrap = document.createElement("div");
+  wrap.className = "glass rounded-lg p-3";
+  const qId = `q${index}-${Math.random().toString(36).slice(2, 7)}`;
+
+  const optionsHtml = q.options.map((opt, oi) => `
+    <label class="flex items-center gap-2 text-sm text-slate-300 py-1 cursor-pointer">
+      <input type="radio" name="${qId}" value="${oi}" class="accent-blue-500" />
+      <span>${opt}</span>
+    </label>
+  `).join("");
+
+  wrap.innerHTML = `
+    <p class="text-sm text-slate-100 mb-2">${index + 1}. ${q.question}</p>
+    <div class="options">${optionsHtml}</div>
+    <div class="flex items-center gap-3 mt-2">
+      <button type="button" class="btn-check font-mono text-[11px] rounded-md px-3 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition-colors">check answer</button>
+      <span class="quiz-feedback text-xs font-mono hidden"></span>
+    </div>
+    <p class="quiz-explanation text-xs text-slate-400 mt-2 hidden"></p>
+  `;
+
+  wrap.querySelector(".btn-check").addEventListener("click", () => {
+    const selected = wrap.querySelector(`input[name="${qId}"]:checked`);
+    const feedback = wrap.querySelector(".quiz-feedback");
+    const explanation = wrap.querySelector(".quiz-explanation");
+    if (!selected) {
+      feedback.textContent = "select an option first";
+      feedback.className = "quiz-feedback text-xs font-mono text-amber-400";
+      return;
+    }
+    const correct = Number(selected.value) === Number(q.correctIndex);
+    feedback.textContent = correct ? "✓ correct" : "✗ not quite";
+    feedback.className = `quiz-feedback text-xs font-mono ${correct ? "text-emerald-400" : "text-red-400"}`;
+    if (q.explanation) {
+      explanation.textContent = q.explanation;
+      explanation.classList.remove("hidden");
+    }
+  });
+
+  return wrap;
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+render();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((err) => console.warn("SW registration failed:", err));
+  });
+}
+</script>
+</body>
+</html>
